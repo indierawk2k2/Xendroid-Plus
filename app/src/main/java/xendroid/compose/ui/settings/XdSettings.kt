@@ -259,6 +259,7 @@ fun groupTitle(group: SettingGroup): String = stringResource(when (group) {
     SettingGroup.PERFORMANCE -> R.string.xd_group_performance
     SettingGroup.AUDIO -> R.string.xd_group_audio
     SettingGroup.INPUT -> R.string.xd_group_input
+    SettingGroup.HOTKEYS -> R.string.xd_group_hotkeys
     SettingGroup.COMPAT -> R.string.xd_group_compat
     SettingGroup.DRIVER -> R.string.xd_group_driver
     SettingGroup.SYSTEM -> R.string.xd_group_system
@@ -270,6 +271,7 @@ fun groupIcon(group: SettingGroup) = when (group) {
     SettingGroup.PERFORMANCE -> XdIcons.chart
     SettingGroup.AUDIO -> XdIcons.speaker
     SettingGroup.INPUT -> XdIcons.gamepad
+    SettingGroup.HOTKEYS -> XdIcons.keyboard
     SettingGroup.COMPAT -> XdIcons.shield
     SettingGroup.DRIVER -> XdIcons.chip
     SettingGroup.SYSTEM -> XdIcons.cpu

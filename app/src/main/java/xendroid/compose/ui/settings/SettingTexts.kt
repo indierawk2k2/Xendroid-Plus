@@ -66,6 +66,12 @@ private val TITLES: Map<String, Int> = mapOf(
     "APU|xma_decoder" to R.string.st_t_apu_xma_decoder,
     "HID|vibration" to R.string.st_t_hid_vibration,
     "HID|guide_button" to R.string.st_t_hid_guide_button,
+    "HID|hotkey_modifier" to R.string.st_t_hid_hotkey_modifier,
+    "HID|hotkey_exit_game" to R.string.st_t_hid_hotkey_exit_game,
+    "HID|hotkey_menu" to R.string.st_t_hid_hotkey_menu,
+    "HID|hotkey_save_state" to R.string.st_t_hid_hotkey_save_state,
+    "HID|hotkey_load_state" to R.string.st_t_hid_hotkey_load_state,
+    "HID|hotkey_performance_hud" to R.string.st_t_hid_hotkey_performance_hud,
     "GPU|clear_memory_page_state" to R.string.st_t_gpu_clear_memory_page_state,
     "GPU|depth_float24_convert_in_pixel_shader" to R.string.st_t_gpu_depth_float24_convert_in_pixel_shader,
     "GPU|occlusion_query" to R.string.st_t_gpu_occlusion_query,
@@ -177,6 +183,12 @@ private val DESCRIPTIONS: Map<String, Int> = mapOf(
     "APU|xma_decoder" to R.string.st_d_apu_xma_decoder,
     "HID|vibration" to R.string.st_d_hid_vibration,
     "HID|guide_button" to R.string.st_d_hid_guide_button,
+    "HID|hotkey_modifier" to R.string.st_d_hid_hotkey_modifier,
+    "HID|hotkey_exit_game" to R.string.st_d_hid_hotkey_exit_game,
+    "HID|hotkey_menu" to R.string.st_d_hid_hotkey_menu,
+    "HID|hotkey_save_state" to R.string.st_d_hid_hotkey_save_state,
+    "HID|hotkey_load_state" to R.string.st_d_hid_hotkey_load_state,
+    "HID|hotkey_performance_hud" to R.string.st_d_hid_hotkey_performance_hud,
     "GPU|clear_memory_page_state" to R.string.st_d_gpu_clear_memory_page_state,
     "GPU|depth_float24_convert_in_pixel_shader" to R.string.st_d_gpu_depth_float24_convert_in_pixel_shader,
     "GPU|occlusion_query" to R.string.st_d_gpu_occlusion_query,
@@ -271,7 +283,14 @@ internal fun listOptionStringRes(key: String, value: String): Int? = when (key) 
         "3" -> R.string.xd_opt_div_third
         else -> null
     }
-    else -> null
+    else -> if (key.startsWith("HID|hotkey_")) when (value) {
+        "0" -> R.string.xd_opt_hotkey_none
+        "19" -> R.string.xd_opt_dpad_up
+        "20" -> R.string.xd_opt_dpad_down
+        "21" -> R.string.xd_opt_dpad_left
+        "22" -> R.string.xd_opt_dpad_right
+        else -> null
+    } else null
 }
 
 /** A list option as shown; only words are translated (sizes, codes and filter names stay). */

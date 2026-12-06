@@ -25,11 +25,12 @@ class SettingsSchemaTest {
     // plus Wave 4 CPU|jit_warmup_jprof: 201,
     // plus ZeroFG MFG multiplier Vulkan|zerofg_multiplier: 202,
     // plus Wave 7 Onda 3D Storage|content_loose_dirs, Storage|content_root_secondary,
-    // and Storage|auto_disc_swap: 205.
-    @Test fun total_entry_count_is_205() {
-        assertEquals(205, all.size)
+    // and Storage|auto_disc_swap: 205,
+    // plus the 6 controller hotkey cvars (HID|hotkey_*): 211.
+    @Test fun total_entry_count_is_211() {
+        assertEquals(211, all.size)
         assertEquals(
-            205,
+            211,
             all.count { it is Setting.Bool } + all.count { it is Setting.IntRange } +
                 all.count { it is Setting.ListChoice } + all.count { it is Setting.Action } + all.count { it is Setting.Text },
         )
@@ -38,7 +39,7 @@ class SettingsSchemaTest {
     @Test fun counts_by_type_match_verified_inventory() {
         assertEquals(143, all.count { it is Setting.Bool })        // 120 + 18 Plus Ultra + 3 Wave 2 + 1 Wave 4 + 1 Wave 7 Onda 3D bool cvars
         assertEquals(20, all.count { it is Setting.IntRange })     // 14 + 6 new
-        assertEquals(35, all.count { it is Setting.ListChoice })   // 31 + HID|jit_frame_start + 2 Wave 1 list cvars + zerofg_multiplier
+        assertEquals(41, all.count { it is Setting.ListChoice })   // 31 + HID|jit_frame_start + 2 Wave 1 list cvars + zerofg_multiplier + 6 hotkeys
         assertEquals(2, all.count { it is Setting.Action })
         assertEquals(5, all.count { it is Setting.Text })          // launch_module, cl, systemlink_peers, content_loose_dirs, content_root_secondary
     }
@@ -98,7 +99,7 @@ class SettingsSchemaTest {
 
     @Test fun categories_present_in_legacy_order() {
         val expected = listOf(
-            "ZeroFG", "Vulkan", "Video", "UI", "Storage", "Kernel", "Network", "Controller", "HID", "Memory", "XConfig",
+            "ZeroFG", "Vulkan", "Video", "UI", "Storage", "Kernel", "Network", "Controller", "Hotkeys", "HID", "Memory", "XConfig",
             "Display", "GPU", "CPU", "Logging", "Content", "General", "APU",
         )
         assertEquals(expected, SettingsSchema.categories.map { it.title })
@@ -313,5 +314,20 @@ class SettingsSchemaTest {
             }
             assert(it.min <= it.max) { "${it.key}: min ${it.min} > max ${it.max}" }
         }
+    }
+
+    /** The hotkey cvars are Android key codes the game screen reads (xendroid.compose.gamepad.HotkeyBindings):
+     *  every one off by default and offering the same buttons. */
+    @Test fun hotkeys_are_key_code_lists_off_by_default() {
+        val names = listOf("hotkey_modifier") + xendroid.compose.gamepad.HotkeyAction.entries.map { it.cvar }
+        val lists = names.map { SettingsSchema.byKey["${xendroid.compose.gamepad.HotkeyBindings.SECTION}|$it"] as Setting.ListChoice }
+        lists.forEach { lc ->
+            assertEquals(lc.key, "0", lc.default)
+            assertEquals(lc.options, lists.first().options)
+            lc.options.forEach { assertTrue("${lc.key}: ${it.value} is a key code", it.value.toInt() >= 0) }
+        }
+        val codes = lists.first().options.map { it.value.toInt() }
+        assertTrue(codes.containsAll(listOf(96, 99, 100, 102, 103, 105, 109)))   // A X Y L1 R1 R2 Select
+        assertFalse("Guide opens the menu already", 110 in codes)
     }
 }

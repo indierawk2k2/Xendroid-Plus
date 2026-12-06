@@ -9,7 +9,7 @@ import androidx.core.content.edit
  * the app shows it for the first time, and what it depends on. Pure, so the JVM tests hold it:
  * every schema setting is placed exactly once.
  */
-enum class SettingGroup { IMAGE, PERFORMANCE, AUDIO, INPUT, COMPAT, DRIVER, SYSTEM, DEBUG }
+enum class SettingGroup { IMAGE, PERFORMANCE, AUDIO, INPUT, HOTKEYS, COMPAT, DRIVER, SYSTEM, DEBUG }
 
 /** How many settings a screen lists: what players change, more, or every engine internal. */
 enum class SettingLevel { ESSENTIAL, ADVANCED, ALL }
@@ -137,6 +137,14 @@ object SettingCatalog {
             e("HID|guide_button", A, isNew = true),
             e("HID|jit_frame_start", A),
             e("HID|hid", X),
+        ),
+        SettingGroup.HOTKEYS to listOf(
+            e("HID|hotkey_modifier", A),
+            e("HID|hotkey_exit_game", A),
+            e("HID|hotkey_menu", A),
+            e("HID|hotkey_save_state", A),
+            e("HID|hotkey_load_state", A),
+            e("HID|hotkey_performance_hud", A),
         ),
         SettingGroup.COMPAT to listOf(
             e("GPU|clear_memory_page_state", A),

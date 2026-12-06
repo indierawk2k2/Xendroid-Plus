@@ -10,6 +10,15 @@ private fun l(s: String, n: String, t: String, d: String, vararg o: Pair<String,
     Setting.ListChoice(s, n, t, d, o.map { ListOption(it.first, it.second) }, desc(n))
 private fun t(s: String, n: String, t: String, d: String, placeholder: String) = Setting.Text(s, n, t, d, placeholder, desc(n))
 
+/** The pad buttons a hotkey can use, by Android key code (L2/R2 also by their analog axis). */
+private val HOTKEY_BUTTONS = arrayOf(
+    "0" to "None", "109" to "Back / Select", "108" to "Start",
+    "96" to "A", "97" to "B", "99" to "X", "100" to "Y",
+    "102" to "LB / L1", "103" to "RB / R1", "104" to "LT / L2", "105" to "RT / R2",
+    "106" to "Left stick press / L3", "107" to "Right stick press / R3",
+    "19" to "D-pad up", "20" to "D-pad down", "21" to "D-pad left", "22" to "D-pad right",
+)
+
 object SettingsSchema {
 
     val categories: List<SettingsCategory> = listOf(
@@ -149,6 +158,16 @@ object SettingsSchema {
             // the app's own 8% cut per axis: raises the dead zone (a drifting stick).
             l("HID", "left_stick_deadzone_percentage", "Left stick dead zone", "0.0", *DEAD_ZONES),
             l("HID", "right_stick_deadzone_percentage", "Right stick dead zone", "0.0", *DEAD_ZONES),
+        )),
+
+        // Controller hotkeys (app-side, EmulatorHostActivity): Android key codes, 0 = none.
+        SettingsCategory("Hotkeys", listOf(
+            l("HID", "hotkey_modifier", "Hotkey button", "0", *HOTKEY_BUTTONS),
+            l("HID", "hotkey_exit_game", "Hotkey: leave the game", "0", *HOTKEY_BUTTONS),
+            l("HID", "hotkey_menu", "Hotkey: in-game menu", "0", *HOTKEY_BUTTONS),
+            l("HID", "hotkey_save_state", "Hotkey: quick save state", "0", *HOTKEY_BUTTONS),
+            l("HID", "hotkey_load_state", "Hotkey: quick load state", "0", *HOTKEY_BUTTONS),
+            l("HID", "hotkey_performance_hud", "Hotkey: performance HUD", "0", *HOTKEY_BUTTONS),
         )),
 
         SettingsCategory("HID", listOf(
