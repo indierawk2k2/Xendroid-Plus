@@ -3273,7 +3273,8 @@ class EmulatorHostActivity : ComponentActivity(), SurfaceHolder.Callback {
             // The save states panel's Save and Load, on its Quick slot, without opening the panel.
             xendroid.compose.gamepad.HotkeyAction.SAVE_STATE -> quickSlotTitle()?.let { saveStateToSlot(it, SaveStateRepository.QUICK_SLOT_INDEX) }
             xendroid.compose.gamepad.HotkeyAction.LOAD_STATE -> quickSlotTitle()?.let { loadStateFromSlot(it, SaveStateRepository.QUICK_SLOT_INDEX) }
-            else -> Unit
+            // The menu's HUD > Performance HUD switch (kept like it, for every game).
+            xendroid.compose.gamepad.HotkeyAction.PERFORMANCE_HUD -> performMenuAction(InGameAction.PERFORMANCE_HUD)
         }
     }
 

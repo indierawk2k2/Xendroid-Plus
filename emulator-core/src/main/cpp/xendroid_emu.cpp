@@ -113,6 +113,10 @@ DEFINE_int32(hotkey_load_state, 0,
              "Controller hotkey: with the modifier held, loads the Quick slot's "
              "state (Android key code, 0 = none).",
              "HID");
+DEFINE_int32(hotkey_performance_hud, 0,
+             "Controller hotkey: with the modifier held, shows or hides the "
+             "performance HUD (Android key code, 0 = none).",
+             "HID");
 
 DEFINE_path(
         storage_root, "",
