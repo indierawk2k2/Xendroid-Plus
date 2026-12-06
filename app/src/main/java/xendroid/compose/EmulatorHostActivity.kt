@@ -3257,6 +3257,11 @@ class EmulatorHostActivity : ComponentActivity(), SurfaceHolder.Callback {
         return axes.copy(lt = if (left.masked) 0f else axes.lt, rt = if (right.masked) 0f else axes.rt)
     }
 
+    /** The running game's save states folder (as the save states panel finds it); null before it boots. */
+    private fun quickSlotTitle(): String? =
+        if (!session.booted) null
+        else SaveStateRepository.normalizeTitleId(activeTitleState.value ?: session.activeTitleId())
+
     /** A controller hotkey, by the same path as its in-game menu entry. */
     private fun runHotkey(action: xendroid.compose.gamepad.HotkeyAction) {
         recordEvent("hotkey", action.name.lowercase())
@@ -3265,6 +3270,9 @@ class EmulatorHostActivity : ComponentActivity(), SurfaceHolder.Callback {
             xendroid.compose.gamepad.HotkeyAction.EXIT_GAME -> chooseMenuQuit(true)
             // As the Guide button over the game; the menu then closes with Guide or B as usual.
             xendroid.compose.gamepad.HotkeyAction.IN_GAME_MENU -> openMenu()
+            // The save states panel's Save and Load, on its Quick slot, without opening the panel.
+            xendroid.compose.gamepad.HotkeyAction.SAVE_STATE -> quickSlotTitle()?.let { saveStateToSlot(it, SaveStateRepository.QUICK_SLOT_INDEX) }
+            xendroid.compose.gamepad.HotkeyAction.LOAD_STATE -> quickSlotTitle()?.let { loadStateFromSlot(it, SaveStateRepository.QUICK_SLOT_INDEX) }
             else -> Unit
         }
     }
@@ -5175,7 +5183,14 @@ class EmulatorHostActivity : ComponentActivity(), SurfaceHolder.Callback {
         if (!cur.canSaveSelected) return
         val tid = cur.titleId ?: return
         val slot = cur.currentSlot ?: return
-        val slotIndex = slot.index
+        saveStateToSlot(tid, slot.index)
+    }
+
+    /** The overlay's Save on [slotIndex], also run by the save-state hotkey on the quick slot
+     *  (overlay closed: an error shows as a toast instead of the overlay's banner). */
+    private fun saveStateToSlot(tid: String, slotIndex: Int) {
+        val cur = saveStatesState.value
+        if (cur.isBusy) return
         saveStatesState.value = cur.copy(
             busy = SaveStateBusyOp(SaveStateBusyKind.SAVING, slotIndex),
             confirmDeleteSlot = null,
@@ -5192,8 +5207,11 @@ class EmulatorHostActivity : ComponentActivity(), SurfaceHolder.Callback {
                 )
                 // Step B & C: execute XSAV save on Dispatchers.IO; write/clean .webp ONLY if saveState() == OK.
                 val result = withContext(Dispatchers.IO) {
-                    val target = saveStateRepository.prepareSaveTarget(tid, slotIndex)
-                    val status = if (target == null) {
+                    val canSave = session.canSaveState().toOpStatus()
+                    val target = if (canSave.isOk) saveStateRepository.prepareSaveTarget(tid, slotIndex) else null
+                    val status = if (!canSave.isOk) {
+                        canSave
+                    } else if (target == null) {
                         SaveStateOpStatus.INVALID_PATH
                     } else {
                         session.saveState(target.xsavFile.absolutePath).toOpStatus()
@@ -5226,6 +5244,8 @@ class EmulatorHostActivity : ComponentActivity(), SurfaceHolder.Callback {
                 )
                 if (result.status.isOk) {
                     Toast.makeText(this@EmulatorHostActivity, getString(msgRes, label), Toast.LENGTH_SHORT).show()
+                } else if (!saveStatesOpen.value) {
+                    Toast.makeText(this@EmulatorHostActivity, getString(msgRes), Toast.LENGTH_LONG).show()
                 }
             } catch (ce: kotlinx.coroutines.CancellationException) {
                 throw ce
@@ -5236,6 +5256,9 @@ class EmulatorHostActivity : ComponentActivity(), SurfaceHolder.Callback {
                         busy = null,
                         banner = SaveStateBanner(R.string.savestate_err_io, isError = true),
                     )
+                    if (!saveStatesOpen.value) {
+                        Toast.makeText(this@EmulatorHostActivity, getString(R.string.savestate_err_io), Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }
@@ -5246,7 +5269,14 @@ class EmulatorHostActivity : ComponentActivity(), SurfaceHolder.Callback {
         if (!cur.canLoadSelected) return
         val tid = cur.titleId ?: return
         val slot = cur.currentSlot ?: return
-        val slotIndex = slot.index
+        loadStateFromSlot(tid, slot.index)
+    }
+
+    /** The overlay's Load on [slotIndex], also run by the load-state hotkey on the quick slot
+     *  (overlay closed: the result shows as a toast and the game goes on). */
+    private fun loadStateFromSlot(tid: String, slotIndex: Int) {
+        val cur = saveStatesState.value
+        if (cur.isBusy) return
         saveStatesState.value = cur.copy(
             busy = SaveStateBusyOp(SaveStateBusyKind.LOADING, slotIndex),
             confirmDeleteSlot = null,
@@ -5285,7 +5315,7 @@ class EmulatorHostActivity : ComponentActivity(), SurfaceHolder.Callback {
                         getString(R.string.savestate_ok_loaded, label),
                         Toast.LENGTH_SHORT,
                     ).show()
-                    closeSaveStates(resumeGame = true)
+                    if (saveStatesOpen.value) closeSaveStates(resumeGame = true)
                 } else {
                     val msgRes = SaveStateStatusMapper.messageRes(result.status, SaveStateOpKind.LOAD)
                     saveStatesState.value = saveStatesState.value.copy(
@@ -5295,6 +5325,13 @@ class EmulatorHostActivity : ComponentActivity(), SurfaceHolder.Callback {
                         busy = null,
                         banner = SaveStateBanner(msgRes, isError = true),
                     )
+                    if (!saveStatesOpen.value) {
+                        // An empty slot says so rather than "invalid path".
+                        val empty = result.slots.firstOrNull { it.index == slotIndex }?.exists == false
+                        val text = if (empty) getString(R.string.savestate_meta_line, label, getString(R.string.savestate_empty))
+                            else getString(msgRes)
+                        Toast.makeText(this@EmulatorHostActivity, text, Toast.LENGTH_LONG).show()
+                    }
                 }
             } catch (ce: kotlinx.coroutines.CancellationException) {
                 throw ce
@@ -5305,6 +5342,9 @@ class EmulatorHostActivity : ComponentActivity(), SurfaceHolder.Callback {
                         busy = null,
                         banner = SaveStateBanner(R.string.savestate_err_io, isError = true),
                     )
+                    if (!saveStatesOpen.value) {
+                        Toast.makeText(this@EmulatorHostActivity, getString(R.string.savestate_err_io), Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }

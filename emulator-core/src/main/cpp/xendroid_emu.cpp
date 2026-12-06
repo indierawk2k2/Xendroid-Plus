@@ -105,6 +105,14 @@ DEFINE_int32(hotkey_menu, 0,
              "Controller hotkey: with the modifier held, opens the in-game menu "
              "(Android key code, 0 = none).",
              "HID");
+DEFINE_int32(hotkey_save_state, 0,
+             "Controller hotkey: with the modifier held, saves a state to the "
+             "Quick slot (Android key code, 0 = none).",
+             "HID");
+DEFINE_int32(hotkey_load_state, 0,
+             "Controller hotkey: with the modifier held, loads the Quick slot's "
+             "state (Android key code, 0 = none).",
+             "HID");
 
 DEFINE_path(
         storage_root, "",
