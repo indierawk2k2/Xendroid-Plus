@@ -479,6 +479,8 @@ class EmulatorHostActivity : ComponentActivity(), SurfaceHolder.Callback {
         android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date())
     private val glitchRecorder = GlitchRecorder()
     private val glitchChord = GlitchRecorder.ChordDetector()
+    /** Controller hotkeys (`[HID] hotkey_*`, read at game start); off until a modifier is bound. */
+    private val hotkeys = xendroid.compose.gamepad.Hotkeys()
     /** Null until the TV output reports (it starts on the phone). */
     private val externalDisplayLabel = mutableStateOf<String?>(null)
     /** 15h: the TV margin (overscan), percent of the screen per side. */
@@ -828,6 +830,7 @@ class EmulatorHostActivity : ComponentActivity(), SurfaceHolder.Callback {
             launch {
                 store.androidToGameKey.collect { keyMap = it }
             }
+            hotkeys.bindings = withContext(Dispatchers.IO) { readHotkeyBindings() }
 
             showFpsOverlay.value =
                 withContext(Dispatchers.IO) {
@@ -1458,6 +1461,20 @@ class EmulatorHostActivity : ComponentActivity(), SurfaceHolder.Callback {
             )
         }
     }
+
+    /** The global config's `[HID] hotkey_*` buttons (game overrides are not read: the pad is the
+     *  player's, not the game's). */
+    private fun readHotkeyBindings(): xendroid.compose.gamepad.HotkeyBindings =
+        runCatching {
+            val handle = ConfigStore(applicationContext).openLiveSnapshot()
+            try {
+                xendroid.compose.gamepad.HotkeyBindings.read {
+                    handle.getString(xendroid.compose.gamepad.HotkeyBindings.SECTION, it)
+                }
+            } finally {
+                handle.closeDiscard()
+            }
+        }.getOrDefault(xendroid.compose.gamepad.HotkeyBindings())
 
     private fun readShowDebugOverlay(): Boolean =
         runCatching {
@@ -2874,6 +2891,19 @@ class EmulatorHostActivity : ComponentActivity(), SurfaceHolder.Callback {
             claimPlayer(event.deviceId)
             noteControllerUse(event)
         }
+        // Controller hotkeys come first: the modifier is tracked on every screen, and a combo's
+        // button never reaches the game or a menu.
+        if (isControllerEvent(event) && event.keyCode != KeyEvent.KEYCODE_BACK) {
+            when (event.action) {
+                KeyEvent.ACTION_DOWN -> when (val hotkey = hotkeys.keyDown(event.deviceId, event.keyCode,
+                    event.repeatCount, hotkeysActive())) {
+                    is xendroid.compose.gamepad.Hotkeys.Key.Fire -> { runHotkey(hotkey.action); return true }
+                    xendroid.compose.gamepad.Hotkeys.Key.Consume -> return true
+                    xendroid.compose.gamepad.Hotkeys.Key.Pass -> Unit
+                }
+                KeyEvent.ACTION_UP -> if (hotkeys.keyUp(event.deviceId, event.keyCode)) return true
+            }
+        }
         // U10: a controller types on the grid; the focused text field must not eat its D-pad.
         if (keyboardRequestState.value != null && !editorOpen.value && !keymapOpen.value && isControllerEvent(event)) {
             return when (event.action) {
@@ -3130,11 +3160,13 @@ class EmulatorHostActivity : ComponentActivity(), SurfaceHolder.Callback {
         event: MotionEvent
     ): Boolean {
         val isJoystick = event.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK
-        val axes = if (isJoystick) {
+        val rawAxes = if (isJoystick) {
             xendroid.compose.gamepad.AnalogTriggers.readPadAxes(event).also {
                 noteAnalogTriggers(event.deviceId, it)
             }
         } else null
+        // A trigger that runs a hotkey reads as released for the game until it is let go.
+        val axes = rawAxes?.let { maskHotkeyTriggers(event.deviceId, it) }
         if ((editorOpen.value || keymapOpen.value) && !hasGuestPrompt()) return super.onGenericMotionEvent(event)
         if (keyboardRequestState.value != null && isJoystick) {
             keyboardHat(event)
@@ -3207,6 +3239,33 @@ class EmulatorHostActivity : ComponentActivity(), SurfaceHolder.Callback {
      *  once the axis is back at rest, digital L2/R2 presses work again immediately (e.g. Odin Digital mode). */
     private fun isAnalogTriggerKey(event: KeyEvent): Boolean =
         triggerKeys.isAxisActiveForKey(event.deviceId, event.keyCode)
+
+    /** Hotkeys run over the game only: not over the menu, the panels, the editors or a game's prompt. */
+    private fun hotkeysActive(): Boolean =
+        !menuState.value.open && !saveStatesOpen.value && !editorOpen.value && !keymapOpen.value &&
+            !hasGuestPrompt()
+
+    /** Feeds the trigger axes to the hotkeys; returns [axes] with a trigger that runs (or ran) a hotkey at rest. */
+    private fun maskHotkeyTriggers(deviceId: Int, axes: xendroid.compose.gamepad.PadAxes): xendroid.compose.gamepad.PadAxes {
+        if (!hotkeys.bindings.enabled) return axes
+        val active = hotkeysActive()
+        val left = hotkeys.trigger(deviceId, KeyEvent.KEYCODE_BUTTON_L2, axes.lt, active)
+        val right = hotkeys.trigger(deviceId, KeyEvent.KEYCODE_BUTTON_R2, axes.rt, active)
+        left.fire?.let(::runHotkey)
+        right.fire?.let(::runHotkey)
+        if (!left.masked && !right.masked) return axes
+        return axes.copy(lt = if (left.masked) 0f else axes.lt, rt = if (right.masked) 0f else axes.rt)
+    }
+
+    /** A controller hotkey, by the same path as its in-game menu entry. */
+    private fun runHotkey(action: xendroid.compose.gamepad.HotkeyAction) {
+        recordEvent("hotkey", action.name.lowercase())
+        when (action) {
+            // As the menu's Quit once confirmed: back to the library or to the app that started the game.
+            xendroid.compose.gamepad.HotkeyAction.EXIT_GAME -> chooseMenuQuit(true)
+            else -> Unit
+        }
+    }
 
     private fun emitAxisPair(
         axis: Float,

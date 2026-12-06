@@ -91,6 +91,16 @@ DEFINE_bool(show_touch_overlay, true,
             "Draw the on-screen controller. Seeded on first launch from whether "
             "a physical controller was attached, and honoured as-is after that.",
             "HID");
+// Controller hotkeys, read by the Android frontend (EmulatorHostActivity, at game start):
+// Android key codes, 0 = none. Nothing fires while hotkey_modifier is 0.
+DEFINE_int32(hotkey_modifier, 0,
+             "Controller hotkeys: the button held for a hotkey (Android key code, "
+             "e.g. 109 = Select/Back); 0 = hotkeys off.",
+             "HID");
+DEFINE_int32(hotkey_exit_game, 0,
+             "Controller hotkey: with the modifier held, leaves the game (Android "
+             "key code, 0 = none).",
+             "HID");
 
 DEFINE_path(
         storage_root, "",
