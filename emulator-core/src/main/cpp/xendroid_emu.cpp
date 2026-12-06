@@ -101,6 +101,10 @@ DEFINE_int32(hotkey_exit_game, 0,
              "Controller hotkey: with the modifier held, leaves the game (Android "
              "key code, 0 = none).",
              "HID");
+DEFINE_int32(hotkey_menu, 0,
+             "Controller hotkey: with the modifier held, opens the in-game menu "
+             "(Android key code, 0 = none).",
+             "HID");
 
 DEFINE_path(
         storage_root, "",

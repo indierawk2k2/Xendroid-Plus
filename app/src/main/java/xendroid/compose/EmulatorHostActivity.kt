@@ -3263,6 +3263,8 @@ class EmulatorHostActivity : ComponentActivity(), SurfaceHolder.Callback {
         when (action) {
             // As the menu's Quit once confirmed: back to the library or to the app that started the game.
             xendroid.compose.gamepad.HotkeyAction.EXIT_GAME -> chooseMenuQuit(true)
+            // As the Guide button over the game; the menu then closes with Guide or B as usual.
+            xendroid.compose.gamepad.HotkeyAction.IN_GAME_MENU -> openMenu()
             else -> Unit
         }
     }
